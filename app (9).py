@@ -34,4 +34,4 @@ def load_data():
         df[c] = df[c].str.strip()
     df["term"] = df["term"].astype(str).str.extract(r"(\d+)")[0].astype(int)
     df["issue_year"] = df["issue_d"].astype(str).str.extract(r"(\d{4})")[0].astype(float)
-    df["loan_default"] = (df["loan_status"] == "Charged
+    df["loan_default"] = (df["loan_status"] == "Charged Off").astype(int)
