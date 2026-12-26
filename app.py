@@ -29,11 +29,11 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # Title
-st.title("Modern Bank Customers Dashboard")
+st.title("Bank Customers Dashboard")
 
 # --- LOAD YOUR DATA HERE ---
 # Replace with your actual CSV file name
-df = pd.read_csv("messey_bank_customers.csv")
+df = pd.read_csv("cleaned_bank_customer.csv")
 
 # Top KPI Metrics Row
 col1, col2, col3 = st.columns(3)
