@@ -11,18 +11,13 @@ st.set_page_config(
 # Dark Fintech Theme directly inside app.py
 st.markdown("""
     <style>
-    /* Poore app ka dark background */
     .stApp {
         background-color: #0F172A;
         color: #F8FAFC;
     }
-
-    /* Headings aur labels */
     h1, h2, h3, label {
         color: #F8FAFC !important;
     }
-
-    /* KPI Cards */
     div[data-testid="stMetric"] {
         background-color: #1E293B;
         border: 1px solid #334155;
@@ -35,8 +30,6 @@ st.markdown("""
     div[data-testid="stMetricValue"] {
         color: #38BDF8 !important;
     }
-
-    /* File Uploader Box */
     section[data-testid="stFileUploaderDropzone"] {
         background-color: #1E293B !important;
         border: 1px dashed #38BDF8 !important;
@@ -49,16 +42,6 @@ st.markdown("""
         background-color: #0EA5E9 !important;
         color: #FFFFFF !important;
         border: none !important;
-    }
-
-    /* Info Box */
-    div[data-testid="stAlert"] {
-        background-color: #1E293B !important;
-        border: 1px solid #38BDF8 !important;
-        color: #F8FAFC !important;
-    }
-    div[data-testid="stAlert"] * {
-        color: #F8FAFC !important;
     }
     </style>
 """, unsafe_allow_html=True)
@@ -78,10 +61,16 @@ if uploaded_file is not None:
     # Column names se extra spaces hatana
     df.columns = df.columns.str.strip()
 
-    # Auto-detect columns (taake KeyError na aaye)
+    # Auto-detect columns
     city_col = next((c for c in df.columns if "city" in c.lower()), None)
     age_col = next((c for c in df.columns if "age" in c.lower()), None)
     acc_col = next((c for c in df.columns if "account" in c.lower()), None)
+
+    # Clean text case (taake KARACHI / karachi / Karachi ek hi city count ho)
+    if city_col:
+        df[city_col] = df[city_col].astype(str).str.strip().str.title()
+    if acc_col:
+        df[acc_col] = df[acc_col].astype(str).str.strip().str.title()
 
     # Top KPI Metrics
     col1, col2, col3 = st.columns(3)
@@ -137,7 +126,7 @@ if uploaded_file is not None:
     else:
         st.warning(f"Columns detected in your CSV: {df.columns.tolist()}")
 
-    # Age Distribution Chart (Fixed closing bracket)
+    # Age Distribution Chart
     if age_col:
         st.subheader("Age Distribution")
         fig_age = px.histogram(
