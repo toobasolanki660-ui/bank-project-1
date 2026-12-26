@@ -155,4 +155,19 @@ if uploaded_file is not None:
         st.plotly_chart(fig_age, use_container_width=True)
 
 else:
-    st.info("Upar apni CSV file upload karein dashboard dekhne ke liye.")
+    st.markdown(
+        """
+        <div style="
+            background-color: #1E293B;
+            border: 1px solid #38BDF8;
+            border-radius: 10px;
+            padding: 16px 20px;
+            color: #F8FAFC;
+            font-size: 16px;
+            margin-top: 10px;
+        ">
+            ℹ️ Upar apni CSV file upload karein dashboard dekhne ke liye.
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
