@@ -8,13 +8,21 @@ st.set_page_config(
     layout="wide"
 )
 
-# Dark Fintech Theme directly inside app.py
+# Dark Fintech Theme directly inside app.py (Fixed text & box contrast)
 st.markdown("""
     <style>
+    /* Poore app ka dark background */
     .stApp {
         background-color: #0F172A;
         color: #F8FAFC;
     }
+
+    /* Headings aur normal text */
+    h1, h2, h3, label {
+        color: #F8FAFC !important;
+    }
+
+    /* KPI Cards */
     div[data-testid="stMetric"] {
         background-color: #1E293B;
         border: 1px solid #334155;
@@ -27,7 +35,29 @@ st.markdown("""
     div[data-testid="stMetricValue"] {
         color: #38BDF8 !important;
     }
-    h1, h2, h3, p, label {
+
+    /* File Uploader Box ko Dark banana */
+    section[data-testid="stFileUploaderDropzone"] {
+        background-color: #1E293B !important;
+        border: 1px dashed #38BDF8 !important;
+        color: #F8FAFC !important;
+    }
+    section[data-testid="stFileUploaderDropzone"] * {
+        color: #F8FAFC !important;
+    }
+    section[data-testid="stFileUploaderDropzone"] button {
+        background-color: #0EA5E9 !important;
+        color: #FFFFFF !important;
+        border: none !important;
+    }
+
+    /* Info Box ko Dark banana */
+    div[data-testid="stAlert"] {
+        background-color: #1E293B !important;
+        border: 1px solid #38BDF8 !important;
+        color: #F8FAFC !important;
+    }
+    div[data-testid="stAlert"] * {
         color: #F8FAFC !important;
     }
     </style>
@@ -42,10 +72,10 @@ uploaded_file = st.file_uploader("Upload CSV file (e.g., messy_bank_customers.cs
 if uploaded_file is not None:
     df = pd.read_csv(uploaded_file)
 
-    # Clean column names slightly (remove extra spaces)
+    # Column names se extra spaces hatana
     df.columns = df.columns.str.strip()
 
-    # Auto-detect common column names (so KeyError doesn't happen)
+    # Auto-detect common column names (taake KeyError na aaye)
     city_col = next((c for c in df.columns if "city" in c.lower()), None)
     age_col = next((c for c in df.columns if "age" in c.lower()), None)
     acc_col = next((c for c in df.columns if "account" in c.lower()), None)
@@ -106,14 +136,3 @@ if uploaded_file is not None:
             x=age_col,
             nbins=20,
             template="plotly_dark",
-            color_discrete_sequence=["#14B8A6"]
-        )
-        fig_age.update_layout(
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            margin=dict(t=20, l=0, r=0, b=0)
-        )
-        st.plotly_chart(fig_age, use_container_width=True)
-
-else:
-    st.info("Upar apni CSV file upload karein dashboard dekhne ke liye.")
