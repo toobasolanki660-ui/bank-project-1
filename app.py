@@ -33,7 +33,7 @@ st.title("Modern Bank Customers Dashboard")
 
 # --- LOAD YOUR DATA HERE ---
 # Replace with your actual CSV file name
-df = pd.read_csv("bank_customers.csv")
+df = pd.read_csv("cleaned_bank_customer.csv")
 
 # Top KPI Metrics Row
 col1, col2, col3 = st.columns(3)
