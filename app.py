@@ -8,40 +8,53 @@ st.set_page_config(
     layout="wide"
 )
 
-# Dark Fintech Theme directly inside app.py
+# Clean Light Theme Styling inside app.py
 st.markdown("""
     <style>
     .stApp {
-        background-color: #0F172A;
-        color: #F8FAFC;
+        background-color: #F8FAFC;
+        color: #0F172A;
     }
     h1, h2, h3, label {
-        color: #F8FAFC !important;
+        color: #0F172A !important;
     }
     div[data-testid="stMetric"] {
-        background-color: #1E293B;
-        border: 1px solid #334155;
-        padding: 15px 20px;
+        background-color: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        padding: 16px 20px;
         border-radius: 12px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
     }
     div[data-testid="stMetricLabel"] {
-        color: #94A3B8 !important;
+        color: #475569 !important;
+        font-weight: 600;
     }
     div[data-testid="stMetricValue"] {
-        color: #38BDF8 !important;
+        color: #0284C7 !important;
+        font-weight: 700;
     }
     section[data-testid="stFileUploaderDropzone"] {
-        background-color: #1E293B !important;
-        border: 1px dashed #38BDF8 !important;
-        color: #F8FAFC !important;
+        background-color: #FFFFFF !important;
+        border: 1.5px dashed #0284C7 !important;
+        border-radius: 12px;
     }
     section[data-testid="stFileUploaderDropzone"] * {
-        color: #F8FAFC !important;
+        color: #0F172A !important;
     }
     section[data-testid="stFileUploaderDropzone"] button {
-        background-color: #0EA5E9 !important;
+        background-color: #0284C7 !important;
         color: #FFFFFF !important;
         border: none !important;
+        border-radius: 8px;
+    }
+    div[data-testid="stAlert"] {
+        background-color: #EFF6FF !important;
+        border: 1px solid #93C5FD !important;
+        color: #0F172A !important;
+        border-radius: 10px;
+    }
+    div[data-testid="stAlert"] * {
+        color: #0F172A !important;
     }
     </style>
 """, unsafe_allow_html=True)
@@ -56,107 +69,181 @@ uploaded_file = st.file_uploader(
 )
 
 if uploaded_file is not None:
-    df = pd.read_csv(uploaded_file)
+    raw_df = pd.read_csv(uploaded_file)
 
-    # Column names se extra spaces hatana
+    # 1. Data Cleaning
+    df = raw_df.copy()
     df.columns = df.columns.str.strip()
+    df = df.drop_duplicates().copy()
 
-    # Auto-detect columns
     city_col = next((c for c in df.columns if "city" in c.lower()), None)
     age_col = next((c for c in df.columns if "age" in c.lower()), None)
     acc_col = next((c for c in df.columns if "account" in c.lower()), None)
 
-    # Clean text case (taake KARACHI / karachi / Karachi ek hi city count ho)
     if city_col:
         df[city_col] = df[city_col].astype(str).str.strip().str.title()
+        df.loc[df[city_col].isin(["", "Nan", "None", "Null"]), city_col] = pd.NA
+
     if acc_col:
         df[acc_col] = df[acc_col].astype(str).str.strip().str.title()
+        df.loc[df[acc_col].isin(["", "Nan", "None", "Null"]), acc_col] = pd.NA
+
+    if age_col:
+        df[age_col] = pd.to_numeric(df[age_col], errors="coerce")
+        df.loc[(df[age_col] < 18) | (df[age_col] > 100), age_col] = pd.NA
 
     # Top KPI Metrics
-    col1, col2, col3 = st.columns(3)
+    col1, col2, col3, col4 = st.columns(4)
     with col1:
         st.metric("Total Clean Customers", len(df))
     with col2:
-        if age_col:
-            avg_age = pd.to_numeric(df[age_col], errors="coerce").mean()
-            st.metric("Average Age", f"{avg_age:.1f} yrs")
+        if age_col and df[age_col].notna().any():
+            st.metric("Average Age", f"{df[age_col].mean():.1f} yrs")
         else:
             st.metric("Average Age", "N/A")
     with col3:
         if city_col:
-            st.metric("Unique Cities", df[city_col].nunique())
+            st.metric("Unique Cities", df[city_col].nunique(dropna=True))
         else:
             st.metric("Unique Cities", "N/A")
+    with col4:
+        st.metric("Removed Duplicates", len(raw_df) - len(df))
 
     st.markdown("---")
 
-    # Charts Section
-    fintech_colors = ["#0EA5E9", "#14B8A6", "#6366F1", "#F59E0B", "#EC4899"]
+    light_palette = ["#0284C7", "#0D9488", "#4F46E5", "#D97706", "#E11D48"]
 
-    if city_col and acc_col:
-        st.subheader("City & Account Type Breakdown")
-        chart_df = (
-            df.dropna(subset=[city_col, acc_col])
-            .groupby([city_col, acc_col])
-            .size()
-            .reset_index(name="Count")
-        )
-        fig_bar = px.bar(
-            chart_df,
-            x=city_col,
-            y="Count",
-            color=acc_col,
-            barmode="group",
-            template="plotly_dark",
-            color_discrete_sequence=fintech_colors
-        )
-        fig_bar.update_layout(
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            margin=dict(t=20, l=0, r=0, b=0),
-            legend=dict(
-                orientation="h",
-                yanchor="bottom",
-                y=1.02,
-                xanchor="right",
-                x=1
+    # Row 1: Chart 1 (City & Account Type) & Chart 2 (Account Type Donut)
+    c1, c2 = st.columns([2, 1])
+
+    with c1:
+        if city_col and acc_col:
+            st.subheader("1. City & Account Type Breakdown")
+            chart_df = (
+                df.dropna(subset=[city_col, acc_col])
+                .groupby([city_col, acc_col])
+                .size()
+                .reset_index(name="Count")
             )
-        )
-        st.plotly_chart(fig_bar, use_container_width=True)
-    else:
-        st.warning(f"Columns detected in your CSV: {df.columns.tolist()}")
+            fig1 = px.bar(
+                chart_df,
+                x=city_col,
+                y="Count",
+                color=acc_col,
+                barmode="group",
+                template="plotly_white",
+                color_discrete_sequence=light_palette
+            )
+            fig1.update_layout(
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                margin=dict(t=20, l=0, r=0, b=0),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+            )
+            st.plotly_chart(fig1, use_container_width=True)
 
-    # Age Distribution Chart
+    with c2:
+        if acc_col:
+            st.subheader("2. Account Type Share")
+            acc_df = df.dropna(subset=[acc_col])[acc_col].value_counts().reset_index()
+            acc_df.columns = [acc_col, "Count"]
+            fig2 = px.pie(
+                acc_df,
+                names=acc_col,
+                values="Count",
+                hole=0.52,
+                template="plotly_white",
+                color_discrete_sequence=light_palette
+            )
+            fig2.update_layout(
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                margin=dict(t=20, l=0, r=0, b=0)
+            )
+            st.plotly_chart(fig2, use_container_width=True)
+
+    st.markdown("---")
+
+    # Row 2: Chart 3 (Top Cities) & Chart 4 (Average Age by City)
+    c3, c4 = st.columns(2)
+
+    with c3:
+        if city_col:
+            st.subheader("3. Customers by City")
+            city_df = df.dropna(subset=[city_col])[city_col].value_counts().reset_index()
+            city_df.columns = [city_col, "Customers"]
+            fig3 = px.bar(
+                city_df,
+                x="Customers",
+                y=city_col,
+                orientation="h",
+                template="plotly_white",
+                color_discrete_sequence=["#0284C7"]
+            )
+            fig3.update_layout(
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                yaxis={"categoryorder": "total ascending"},
+                margin=dict(t=20, l=0, r=0, b=0)
+            )
+            st.plotly_chart(fig3, use_container_width=True)
+
+    with c4:
+        if city_col and age_col:
+            st.subheader("4. Average Age by City")
+            age_city_df = (
+                df.dropna(subset=[city_col, age_col])
+                .groupby(city_col)[age_col]
+                .mean()
+                .round(1)
+                .reset_index(name="Avg Age")
+            )
+            fig4 = px.bar(
+                age_city_df,
+                x=city_col,
+                y="Avg Age",
+                template="plotly_white",
+                color_discrete_sequence=["#0D9488"]
+            )
+            fig4.update_layout(
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                margin=dict(t=20, l=0, r=0, b=0)
+            )
+            st.plotly_chart(fig4, use_container_width=True)
+
+    st.markdown("---")
+
+    # Row 3: Chart 5 (Age Distribution)
     if age_col:
-        st.subheader("Age Distribution")
-        fig_age = px.histogram(
-            df,
+        st.subheader("5. Age Distribution")
+        fig5 = px.histogram(
+            df.dropna(subset=[age_col]),
             x=age_col,
             nbins=20,
-            template="plotly_dark",
-            color_discrete_sequence=["#14B8A6"]
+            template="plotly_white",
+            color_discrete_sequence=["#4F46E5"]
         )
-        fig_age.update_layout(
+        fig5.update_layout(
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
             margin=dict(t=20, l=0, r=0, b=0)
         )
-        st.plotly_chart(fig_age, use_container_width=True)
+        st.plotly_chart(fig5, use_container_width=True)
+
+    st.markdown("---")
+
+    # Clean Data Table + Download Button
+    st.subheader("🧹 Clean Data Preview")
+    st.dataframe(df, use_container_width=True, height=350)
+
+    clean_csv = df.to_csv(index=False).encode("utf-8")
+    st.download_button(
+        label="⬇️ Download Clean CSV",
+        data=clean_csv,
+        file_name="clean_bank_customers.csv",
+        mime="text/csv"
+    )
 
 else:
-    st.markdown(
-        """
-        <div style="
-            background-color: #1E293B;
-            border: 1px solid #38BDF8;
-            border-radius: 10px;
-            padding: 16px 20px;
-            color: #F8FAFC;
-            font-size: 16px;
-            margin-top: 10px;
-        ">
-            ℹ️ Upar apni CSV file upload karein dashboard dekhne ke liye.
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
+    st.info("Upar apni CSV file upload karein dashboard aur clean data dekhne ke liye.")
