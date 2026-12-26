@@ -1,124 +1,119 @@
 import streamlit as st
 import pandas as pd
-import numpy as np
-import re
+import plotly.express as px
 
-st.set_page_config(page_title="Bank Data Quality & Analytics", layout="wide")
+# Page configuration
+st.set_page_config(
+    page_title="Bank Data Quality & Analytics",
+    layout="wide"
+)
+
+# Dark Fintech Theme directly inside app.py
+st.markdown("""
+    <style>
+    .stApp {
+        background-color: #0F172A;
+        color: #F8FAFC;
+    }
+    div[data-testid="stMetric"] {
+        background-color: #1E293B;
+        border: 1px solid #334155;
+        padding: 15px 20px;
+        border-radius: 12px;
+    }
+    div[data-testid="stMetricLabel"] {
+        color: #94A3B8 !important;
+    }
+    div[data-testid="stMetricValue"] {
+        color: #38BDF8 !important;
+    }
+    h1, h2, h3, p, label {
+        color: #F8FAFC !important;
+    }
+    </style>
+""", unsafe_allow_html=True)
+
+# Title
 st.title("🏦 Bank Customer Data Quality & Analytics Dashboard")
 
+# File Uploader
 uploaded_file = st.file_uploader("Upload CSV file (e.g., messy_bank_customers.csv)", type=["csv"])
 
 if uploaded_file is not None:
-    raw_df = pd.read_csv(uploaded_file)
-    
-    # Tabs for clean UI
-    tab1, tab2, tab3 = st.tabs(["1. Raw Data Audit", "2. Automated Cleaning", "3. Visualizations"])
+    df = pd.read_csv(uploaded_file)
 
-    # --- TAB 1: RAW DATA ---
-    with tab1:
-        st.subheader("Raw Dataset Overview")
-        c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Total Rows", len(raw_df))
-        c2.metric("Total Columns", len(raw_df.columns))
-        c3.metric("Duplicate Rows", raw_df.duplicated().sum())
-        c4.metric("Missing Cells", int(raw_df.isna().sum().sum()))
-        
-        st.write("**Missing Values per Column:**")
-        st.dataframe(raw_df.isna().sum().rename("Missing Count"))
-        
-        st.write("**Sample Rows:**")
-        st.dataframe(raw_df.head(15))
+    # Clean column names slightly (remove extra spaces)
+    df.columns = df.columns.str.strip()
 
-    # --- CLEANING FUNCTION ---
-    def clean_data(df):
-        df = df.copy()
-        # 1. Remove duplicates
-        df = df.drop_duplicates()
+    # Auto-detect common column names (so KeyError doesn't happen)
+    city_col = next((c for c in df.columns if "city" in c.lower()), None)
+    age_col = next((c for c in df.columns if "age" in c.lower()), None)
+    acc_col = next((c for c in df.columns if "account" in c.lower()), None)
 
-        # 2. Clean text columns (city, account_type)
-        for col in ["city", "account_type"]:
-            if col in df.columns:
-                df[col] = df[col].astype(str).str.strip().str.title()
-                df[col] = df[col].replace({"Nan": "Unknown", "None": "Unknown"})
+    # Top KPI Metrics
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        st.metric("Total Clean Customers", len(df))
+    with col2:
+        if age_col:
+            avg_age = pd.to_numeric(df[age_col], errors="coerce").mean()
+            st.metric("Average Age", f"{avg_age:.1f} yrs")
+        else:
+            st.metric("Average Age", "N/A")
+    with col3:
+        if city_col:
+            st.metric("Unique Cities", df[city_col].nunique())
+        else:
+            st.metric("Unique Cities", "N/A")
 
-        # 3. Standardize gender
-        if "gender" in df.columns:
-            g = df["gender"].astype(str).str.strip().str.lower()
-            df["gender"] = g.map({
-                "m": "Male", "male": "Male",
-                "f": "Female", "female": "Female"
-            }).fillna("Unknown")
+    st.markdown("---")
 
-        # 4. Fix age outliers (18 to 100)
-        if "age" in df.columns:
-            df["age"] = pd.to_numeric(df["age"], errors="coerce")
-            valid_median = df.loc[(df["age"] >= 18) & (df["age"] <= 100), "age"].median()
-            df.loc[(df["age"] < 18) | (df["age"] > 100) | (df["age"].isna()), "age"] = valid_median
-            df["age"] = df["age"].round().astype(int)
+    # Charts Section
+    fintech_colors = ["#0EA5E9", "#14B8A6", "#6366F1", "#F59E0B", "#EC4899"]
 
-        # 5. Clean currency/monthly column if present
-        for col in df.columns:
-            if "monthly" in col.lower() or "income" in col.lower() or "salary" in col.lower():
-                cleaned_vals = (
-                    df[col].astype(str)
-                    .str.replace(r"[^\d.]", "", regex=True)
-                )
-                df[col] = pd.to_numeric(cleaned_vals, errors="coerce")
-                df[col] = df[col].fillna(df[col].median())
-
-        # 6. Standardize dates
-        if "account_open_date" in df.columns:
-            df["account_open_date"] = pd.to_datetime(
-                df["account_open_date"], errors="coerce", format="mixed"
-            ).dt.strftime("%Y-%m-%d").fillna("Unknown")
-
-        return df
-
-    cleaned_df = clean_data(raw_df)
-
-    # --- TAB 2: CLEANED DATA ---
-    with tab2:
-        st.subheader("Cleaned Dataset Summary")
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Rows After Dedup", len(cleaned_df))
-        c2.metric("Duplicates Removed", len(raw_df) - len(cleaned_df))
-        c3.metric("Remaining Missing Cells", int(cleaned_df.isna().sum().sum()))
-
-        st.dataframe(cleaned_df.head(15))
-
-        csv_bytes = cleaned_df.to_csv(index=False).encode("utf-8")
-        st.download_button(
-            label="📥 Download Cleaned CSV",
-            data=csv_bytes,
-            file_name="cleaned_bank_customers.csv",
-            mime="text/csv"
+    if city_col and acc_col:
+        st.subheader("City & Account Type Breakdown")
+        chart_df = (
+            df.dropna(subset=[city_col, acc_col])
+            .groupby([city_col, acc_col])
+            .size()
+            .reset_index(name="Count")
         )
+        fig_bar = px.bar(
+            chart_df,
+            x=city_col,
+            y="Count",
+            color=acc_col,
+            barmode="group",
+            template="plotly_dark",
+            color_discrete_sequence=fintech_colors
+        )
+        fig_bar.update_layout(
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            margin=dict(t=20, l=0, r=0, b=0),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+        )
+        st.plotly_chart(fig_bar, use_container_width=True)
+    else:
+        st.warning(f"Columns detected in your CSV: {df.columns.tolist()}")
 
-    # --- TAB 3: VISUALIZATIONS ---
-    with tab3:
-        st.subheader("Interactive Insights (Cleaned Data)")
-        
-        col_left, col_right = st.columns(2)
-        with col_left:
-            if "city" in cleaned_df.columns:
-                st.write("**Customers by City**")
-                st.bar_chart(cleaned_df["city"].value_counts())
+    # Optional Age Distribution Chart
+    if age_col:
+        st.subheader("Age Distribution")
+        fig_age = px.histogram(
+            df,
+            x=age_col,
+            nbins=20,
+            template="plotly_dark",
+            color_discrete_sequence=["#14B8A6"]
+        )
+        fig_age.update_layout(
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            margin=dict(t=20, l=0, r=0, b=0)
+        )
+        st.plotly_chart(fig_age, use_container_width=True)
 
-        with col_right:
-            if "account_type" in cleaned_df.columns:
-                st.write("**Customers by Account Type**")
-                st.bar_chart(cleaned_df["account_type"].value_counts())
-
-        if "age" in cleaned_df.columns:
-            st.write("**Age Distribution (Outliers Fixed)**")
-            age_counts = cleaned_df["age"].value_counts().sort_index()
-            st.area_chart(age_counts)
-
-        num_cols = cleaned_df.select_dtypes(include=[np.number]).columns.tolist()
-        if len(num_cols) >= 2:
-            st.write("**Compare Two Numeric Columns**")
-            x_col = st.selectbox("X-Axis", num_cols, index=0)
-            y_col = st.selectbox("Y-Axis", num_cols, index=1)
-            st.scatter_chart(cleaned_df[[x_col, y_col]].dropna(), x=x_col, y=y_col)
 else:
     st.info("Upar apni CSV file upload karein dashboard dekhne ke liye.")
