@@ -2,43 +2,79 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 
-# Wide layout aur page title
-st.set_page_config(page_title="Pro Bank Analytics", layout="wide")
+# Page configuration
+st.set_page_config(
+    page_title="Pro Bank Analytics",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
+
+# Custom Dark Theme Styling (KPI Cards + Background)
+st.markdown("""
+    <style>
+    .stApp {
+        background-color: #0F172A;
+        color: #F8FAFC;
+    }
+    div[data-testid="stMetric"] {
+        background-color: #1E293B;
+        border: 1px solid #334155;
+        padding: 15px 20px;
+        border-radius: 12px;
+    }
+    div[data-testid="stMetricValue"] {
+        color: #38BDF8;
+    }
+    </style>
+""", unsafe_allow_html=True)
+
+# Title
 st.title("Modern Bank Customers Dashboard")
 
-# Data load & basic cleaning
-df = pd.read_csv("messy_bank_customers.csv")
-df['city'] = df['city'].astype(str).str.strip().str.title()
-df['gender'] = df['gender'].astype(str).str.strip().str.title()
-df = df[(df['age'] >= 18) & (df['age'] <= 90)]  # Outliers hatana
+# --- LOAD YOUR DATA HERE ---
+# Replace with your actual CSV file name
+df = pd.read_csv("bank_customers.csv")
 
-# Top KPI Cards (Columns mein)
+# Top KPI Metrics Row
 col1, col2, col3 = st.columns(3)
-col1.metric("Total Clean Customers", len(df))
-col2.metric("Average Age", f"{df['age'].mean():.1f} yrs")
-col3.metric("Unique Cities", df['city'].nunique())
+with col1:
+    st.metric("Total Clean Customers", len(df))
+with col2:
+    st.metric("Average Age", f"{df['Age'].mean():.1f} yrs")
+with col3:
+    st.metric("Unique Cities", df["City"].nunique())
 
-# Unique Graphs Side-by-Side
-g1, g2 = st.columns(2)
+st.markdown("---")
 
-with g1:
-    st.subheader("City & Account Type Breakdown (Sunburst)")
-    fig_sun = px.sunburst(
-        df, 
-        path=['city', 'account_type', 'gender'], 
-        color='city',
-        template="plotly_dark"
-    )
-    st.plotly_chart(fig_sun, use_container_width=True)
+# Chart Section (Grouped Bar Chart instead of Sunburst)
+st.subheader("City & Account Type Breakdown")
 
-with g2:
-    st.subheader("Age Distribution by Account Type (Violin Plot)")
-    fig_violin = px.violin(
-        df, 
-        y="age", 
-        x="account_type", 
-        color="gender", 
-        box=True, 
-        template="plotly_dark"
-    )
-    st.plotly_chart(fig_violin, use_container_width=True)
+# Remove missing values and calculate counts cleanly
+chart_df = (
+    df.dropna(subset=["City", "Account Type"])
+    .groupby(["City", "Account Type"])
+    .size()
+    .reset_index(name="Count")
+)
+
+fig_bar = px.bar(
+    chart_df,
+    x="City",
+    y="Count",
+    color="Account Type",
+    barmode="group",  # Change to "stack" for a Stacked Bar Chart
+    template="plotly_dark",
+    color_discrete_sequence=["#0EA5E9", "#14B8A6", "#6366F1", "#F59E0B"]
+)
+
+fig_bar.update_layout(
+    paper_bgcolor="rgba(0,0,0,0)",
+    plot_bgcolor="rgba(0,0,0,0)",
+    xaxis_title="City",
+    yaxis_title="Number of Customers",
+    legend_title="Account Type",
+    margin=dict(t=20, l=0, r=0, b=0),
+    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+)
+
+st.plotly_chart(fig_bar, use_container_width=True)
