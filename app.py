@@ -1,45 +1,44 @@
 import streamlit as st
 import pandas as pd
-import glob
+import plotly.express as px
 
-st.set_page_config(page_title="Bank Project", layout="wide")
-st.title("Bank Customers Dashboard")
+# Wide layout aur page title
+st.set_page_config(page_title="Pro Bank Analytics", layout="wide")
+st.title("Modern Bank Customers Dashboard")
 
-files = glob.glob("*.csv") + glob.glob("*.csv.gz")
-if not files:
-    st.error("No CSV file found")
-    st.stop()
+# Data load & basic cleaning
+df = pd.read_csv("messy_bank_customers.csv")
+df['city'] = df['city'].astype(str).str.strip().str.title()
+df['gender'] = df['gender'].astype(str).str.strip().str.title()
+df = df[(df['age'] >= 18) & (df['age'] <= 90)]  # Outliers hatana
 
-file = st.selectbox("Select a file", files)
-df = pd.read_csv(file)
+# Top KPI Cards (Columns mein)
+col1, col2, col3 = st.columns(3)
+col1.metric("Total Clean Customers", len(df))
+col2.metric("Average Age", f"{df['age'].mean():.1f} yrs")
+col3.metric("Unique Cities", df['city'].nunique())
 
-st.subheader("First rows of data")
-st.dataframe(df.head(20))
+# Unique Graphs Side-by-Side
+g1, g2 = st.columns(2)
 
-col1, col2 = st.columns(2)
-col1.metric("Total Rows", len(df))
-col2.metric("Total Columns", len(df.columns))
+with g1:
+    st.subheader("City & Account Type Breakdown (Sunburst)")
+    fig_sun = px.sunburst(
+        df, 
+        path=['city', 'account_type', 'gender'], 
+        color='city',
+        template="plotly_dark"
+    )
+    st.plotly_chart(fig_sun, use_container_width=True)
 
-st.subheader("Summary of numbers")
-st.dataframe(df.describe(include="all").transpose())
-
-numeric_cols = df.select_dtypes(include="number").columns.tolist()
-text_cols = df.select_dtypes(exclude="number").columns.tolist()
-
-if numeric_cols:
-    st.subheader("Graph 1: Number Column")
-    num_col = st.selectbox("Select a number column", numeric_cols)
-    chart_data = pd.cut(df[num_col].dropna(), bins=10).value_counts().sort_index()
-    chart_data.index = chart_data.index.astype(str)
-    st.bar_chart(chart_data)
-
-if len(numeric_cols) >= 2:
-    st.subheader("Graph 2: Compare Two Columns")
-    x_col = st.selectbox("Select first column", numeric_cols, index=0)
-    y_col = st.selectbox("Select second column", numeric_cols, index=1)
-    st.scatter_chart(df, x=x_col, y=y_col)
-
-if text_cols:
-    st.subheader("Graph 3: Category Column")
-    cat_col = st.selectbox("Select a category column", text_cols)
-    st.bar_chart(df[cat_col].value_counts().head(10))
+with g2:
+    st.subheader("Age Distribution by Account Type (Violin Plot)")
+    fig_violin = px.violin(
+        df, 
+        y="age", 
+        x="account_type", 
+        color="gender", 
+        box=True, 
+        template="plotly_dark"
+    )
+    st.plotly_chart(fig_violin, use_container_width=True)
